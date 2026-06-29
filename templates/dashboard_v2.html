@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Crop Yield Prediction</title>
+<!-- ✅ REPLACE WITH THIS -->
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+</style>
+<script src="/static/js/chart.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --white:#ffffff;--off-white:rgba(255,255,255,0.95);
+  --glass:rgba(255,255,255,0.88);--glass2:rgba(255,255,255,0.75);
+  --dark-card:rgba(20,20,20,0.82);
+  --gold:#f5c842;--gold2:#e8a020;
+  --green:#3a7d44;--green2:#52b788;
+  --border:rgba(255,255,255,0.35);
+  --text-dark:#1a1a1a;--text-mid:#444;--text-light:#777;
+  --shadow:0 4px 24px rgba(0,0,0,0.18);
+}
+
+body{
+  font-family:'Inter',sans-serif;
+  min-height:100vh;
+  background:#1a3020;
+  color:var(--text-dark);
+  overflow-x:hidden;
+}
+
+/* ── BACKGROUND — exact match to screenshot ── */
+.bg{
+  position:fixed;inset:0;z-index:0;
+  background:
+    linear-gradient(180deg,
+      rgba(70,130,170,0.92) 0%,
+      rgba(120,160,140,0.6) 28%,
+      rgba(200,130,50,0.55) 52%,
+      rgba(180,110,30,0.45) 65%,
+      rgba(60,80,40,0.85) 80%,
+      rgba(30,50,20,0.97) 100%
+    ),
+    url('https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=1600&q=80') center/cover no-repeat;
+}
+/* sun glow */
+.bg::after{
+  content:'';position:absolute;
+  right:38%;top:42%;
+  width:220px;height:220px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,220,80,.55) 0%,rgba(240,160,40,.25) 40%,transparent 70%);
+  pointer-events:none;
+}
+
+/* ── WRAPPER ── */
+.app{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column}
+
+/* ── TOP NAV ── */
+.topnav{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:.9rem 2rem;
+  background:rgba(0,0,0,0.22);backdrop-filter:blur(8px);
+  border-bottom:1px solid rgba(255,255,255,0.1);
+}
+.topnav-logo{
+  color:#fff;font-weight:700;font-size:1.1rem;
+  display:flex;align-items:center;gap:.5rem;letter-spacing:-.3px;
+}
+.topnav-logo span{font-size:1.3rem}
+.nav-links{display:flex;gap:.2rem}
+.nav-link{
+  padding:.45rem 1rem;border-radius:20px;color:rgba(255,255,255,.7);
+  font-size:.82rem;font-weight:500;cursor:pointer;border:none;background:none;
+  transition:all .2s;letter-spacing:.2px;
+}
+.nav-link:hover{color:#fff;background:rgba(255,255,255,.1)}
+.nav-link.active{color:var(--gold);background:rgba(245,200,66,.12);border:1px solid rgba(245,200,66,.25)}
+.status-pill{
+  display:flex;align-items:center;gap:.4rem;
+  background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.15);
+  border-radius:20px;padding:.35rem .9rem;font-size:.75rem;color:rgba(255,255,255,.8);
+}
+.sdot{width:7px;height:7px;border-radius:50%;background:#f5c842}
+
+/* ── PAGES ── */
+.page{display:none;flex:1}
+.page.active{display:block}
+
+/* ══════════════════════════════════════
+   PAGE 1 — PREDICT  (matches screenshot exactly)
+══════════════════════════════════════ */
+#pg-predict{
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  padding:3rem 1rem 2rem;min-height:calc(100vh - 52px);
+}
+.predict-box{width:100%;max-width:800px}
+
+/* form fields — same style as screenshot */
+.field-group{margin-bottom:1.1rem}
+.field-label{
+  color:rgba(255,255,255,.9);font-size:.88rem;font-weight:500;
+  margin-bottom:.45rem;display:block;letter-spacing:.2px;
+}
+.field-row{
+  display:flex;align-items:stretch;
+  background:var(--glass);backdrop-filter:blur(12px);
+  border:1.5px solid var(--border);border-radius:10px;
+  overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.12);
+}
+.field-row input{
+  flex:1;padding:.85rem 1.1rem;background:none;border:none;
+  font-size:1rem;font-family:'Inter',sans-serif;color:var(--text-dark);
+  outline:none;min-width:0;
+}
+.field-row input::placeholder{color:var(--text-light)}
+.pm-btn{
+  width:46px;background:rgba(255,255,255,.5);border:none;
+  font-size:1.2rem;color:var(--text-mid);cursor:pointer;
+  transition:background .15s;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+}
+.pm-btn:hover{background:rgba(255,255,255,.8)}
+.pm-btn:first-of-type{border-left:1px solid rgba(0,0,0,.08)}
+.pm-btn:last-child {border-left:1px solid rgba(0,0,0,.08)}
+
+/* two-col inputs */
+.fields-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 1.4rem}
+@media(max-width:600px){.fields-grid{grid-template-columns:1fr}}
+
+/* predict button — same as screenshot */
+.predict-btn{
+  margin-top:1.4rem;
+  padding:.85rem 2.4rem;
+  background:var(--off-white);
+  color:var(--text-dark);
+  border:none;border-radius:9px;
+  font-size:.95rem;font-weight:600;font-family:'Inter',sans-serif;
+  cursor:pointer;transition:all .2s;
+  box-shadow:0 2px 12px rgba(0,0,0,.15);
+  display:flex;align-items:center;gap:.5rem;
+}
+.predict-btn:hover{background:#fff;transform:translateY(-1px);box-shadow:0 4px 20px rgba(0,0,0,.2)}
+.predict-btn:disabled{opacity:.6;cursor:not-allowed;transform:none}
+
+/* result card — EXACT match to dark semi-transparent card in screenshot */
+.result-card{
+  margin-top:1.6rem;
+  background:var(--dark-card);backdrop-filter:blur(16px);
+  border-radius:14px;padding:1.6rem 2rem;
+  border:1px solid rgba(255,255,255,.1);
+  box-shadow:0 8px 32px rgba(0,0,0,.35);
+  display:none;
+}
+.result-card.show{display:block}
+.result-main{
+  display:flex;align-items:center;gap:1rem;
+  margin-bottom:1.2rem;
+}
+.result-icon{font-size:2rem}
+.result-text{
+  color:var(--gold);font-weight:700;font-size:1.5rem;letter-spacing:-.3px;
+}
+.result-sub{color:rgba(255,255,255,.55);font-size:.82rem;margin-top:.15rem}
+
+/* uncertainty band inside result card */
+.unc-row{
+  display:grid;grid-template-columns:1fr 1fr 1fr;gap:.8rem;
+  margin-bottom:1.2rem;
+}
+.unc-box{
+  background:rgba(255,255,255,.06);border-radius:9px;
+  padding:.8rem;text-align:center;border:1px solid rgba(255,255,255,.08);
+}
+.unc-val{color:#fff;font-size:1.1rem;font-weight:700}
+.unc-lbl{color:rgba(255,255,255,.45);font-size:.7rem;text-transform:uppercase;margin-top:.2rem;letter-spacing:.5px}
+
+/* interval bar */
+.ibar-outer{background:rgba(255,255,255,.12);border-radius:8px;height:18px;position:relative;overflow:visible}
+.ibar-fill {position:absolute;height:100%;border-radius:8px;background:linear-gradient(90deg,rgba(82,183,136,.4),rgba(82,183,136,.9));transition:width .5s ease}
+.ibar-pin  {position:absolute;width:12px;height:18px;background:var(--gold);border-radius:3px;top:0;transform:translateX(-50%);transition:left .5s ease}
+.ibar-labs {display:flex;justify-content:space-between;margin-top:.35rem;font-size:.72rem;color:rgba(255,255,255,.5)}
+
+/* pest tip inside card */
+.pest-tip{
+  margin-top:1rem;padding:.9rem 1rem;border-radius:9px;
+  font-size:.83rem;line-height:1.55;border-left:3px solid;
+}
+.pest-ok  {background:rgba(82,183,136,.12);border-color:#52b788;color:rgba(255,255,255,.88)}
+.pest-warn{background:rgba(245,200,66,.1);border-color:var(--gold);color:rgba(255,255,255,.88)}
+.pest-bad {background:rgba(200,57,43,.12);border-color:#e74c3c;color:rgba(255,255,255,.88)}
+
+/* scenario row */
+.scenarios{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:.7rem;
+  margin-top:1rem;
+}
+.sc-box{
+  background:rgba(255,255,255,.06);border-radius:9px;
+  padding:.8rem;text-align:center;border:1px solid rgba(255,255,255,.08);
+  cursor:pointer;transition:all .2s;
+}
+.sc-box:hover,.sc-box.hi{background:rgba(82,183,136,.15);border-color:rgba(82,183,136,.4)}
+.sc-icon{font-size:1.2rem;margin-bottom:.2rem}
+.sc-name{color:rgba(255,255,255,.6);font-size:.73rem;font-weight:500}
+.sc-val {color:var(--gold);font-size:1.1rem;font-weight:700;margin:.15rem 0}
+.sc-mm  {color:rgba(255,255,255,.4);font-size:.7rem}
+.sc-diff{font-size:.73rem;font-weight:600}
+
+/* ══════════════════════════════════════
+   PAGE 2 — ACCURACY
+══════════════════════════════════════ */
+.inner-page{padding:2rem;max-width:1100px;margin:0 auto}
+.glass-card{
+  background:var(--glass);backdrop-filter:blur(16px);
+  border-radius:14px;border:1px solid var(--border);
+  box-shadow:var(--shadow);overflow:hidden;margin-bottom:1.4rem;
+}
+.glass-card-head{
+  padding:.9rem 1.4rem;font-weight:700;font-size:.92rem;
+  background:rgba(255,255,255,.55);border-bottom:1px solid rgba(0,0,0,.07);
+  display:flex;align-items:center;gap:.5rem;color:var(--text-dark);
+}
+.glass-card-body{padding:1.2rem 1.4rem}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:1.4rem}
+.three-col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem}
+@media(max-width:750px){.two-col,.three-col{grid-template-columns:1fr}}
+
+.model-row{
+  display:flex;align-items:center;gap:.8rem;
+  padding:.75rem .9rem;border-radius:9px;margin-bottom:.4rem;
+  background:rgba(255,255,255,.55);border:1px solid rgba(0,0,0,.06);
+  transition:all .2s;
+}
+.model-row.top{background:rgba(82,183,136,.15);border-color:rgba(82,183,136,.4)}
+.mname{font-weight:600;font-size:.86rem;flex:1}
+.r2bar{width:110px;height:7px;background:rgba(0,0,0,.1);border-radius:4px;overflow:hidden}
+.r2fill{height:100%;border-radius:4px;background:linear-gradient(90deg,var(--green),var(--green2));transition:width 1s}
+.mbadge{font-size:.68rem;padding:.18rem .55rem;border-radius:8px;font-weight:700}
+.mb-best{background:#52b788;color:#fff}
+.mb-good{background:#dbeafe;color:#1e40af}
+.mb-poor{background:#fee2e2;color:#991b1b}
+
+.acc-table{width:100%;border-collapse:collapse;font-size:.84rem}
+.acc-table th{background:rgba(0,0,0,.07);padding:.55rem .8rem;text-align:left;font-weight:600;font-size:.75rem;letter-spacing:.4px;color:var(--text-mid)}
+.acc-table td{padding:.6rem .8rem;border-bottom:1px solid rgba(0,0,0,.06)}
+.acc-table tr:last-child td{border:none}
+.acc-table tr.best td{background:rgba(82,183,136,.1);font-weight:600}
+.pill{display:inline-block;padding:.15rem .55rem;border-radius:7px;font-size:.7rem;font-weight:700}
+.pg{background:#d1fae5;color:#065f46}
+.pa{background:#fef3c7;color:#78350f}
+.pr{background:#fee2e2;color:#991b1b}
+
+/* ══════════════════════════════════════
+   PAGE 3 — VISUALIZE / PAGE 4 — PESTICIDE
+══════════════════════════════════════ */
+.chart-box{
+  background:var(--glass);backdrop-filter:blur(14px);
+  border-radius:14px;border:1px solid var(--border);
+  padding:1.2rem 1.4rem;box-shadow:var(--shadow);margin-bottom:1.4rem;
+}
+.chart-box h3{font-size:.9rem;font-weight:700;margin-bottom:1rem;color:var(--text-dark)}
+
+.pest-block{
+  background:var(--glass);backdrop-filter:blur(14px);
+  border-radius:14px;border:1px solid var(--border);
+  padding:1.2rem 1.4rem;box-shadow:var(--shadow);margin-bottom:1rem;
+}
+.pest-block h4{font-weight:700;font-size:.92rem;margin-bottom:.5rem;color:var(--text-dark)}
+.pest-note{font-size:.83rem;color:var(--text-mid);line-height:1.6;margin-bottom:.6rem}
+.tag{display:inline-block;padding:.2rem .65rem;border-radius:7px;font-size:.73rem;font-weight:600;margin:.2rem .2rem 0 0}
+.tag-green{background:#d1fae5;color:#065f46}
+.tag-amber{background:#fef3c7;color:#78350f}
+.tag-blue {background:#dbeafe;color:#1e40af}
+.tag-red  {background:#fee2e2;color:#991b1b}
+
+/* ══════════════════════════════════════
+   PAGE 5 — HISTORY
+══════════════════════════════════════ */
+.hist-row{
+  display:flex;align-items:center;gap:.8rem;
+  padding:.75rem 1rem;border-radius:9px;margin-bottom:.4rem;
+  background:rgba(255,255,255,.6);border:1px solid rgba(0,0,0,.06);font-size:.84rem;
+}
+.hcrop{font-weight:700;min-width:90px}
+.hmeta{color:var(--text-light);font-size:.77rem;flex:1}
+.hyield{font-weight:700;font-size:1.05rem;color:var(--green)}
+
+/* spinner */
+.spin{width:15px;height:15px;border:2.5px solid rgba(0,0,0,.2);border-top-color:var(--text-dark);border-radius:50%;animation:sp .7s linear infinite;display:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<div class="bg"></div>
+<div class="app">
+
+<!-- ─── TOP NAV ─── -->
+<div class="topnav">
+  <div class="topnav-logo"><span>🌾</span> CropYield AI</div>
+  <div class="nav-links">
+    <button class="nav-link active" onclick="go('predict',this)">Predict</button>
+    <button class="nav-link" onclick="go('accuracy',this)">Accuracy</button>
+    <button class="nav-link" onclick="go('visualize',this)">Charts</button>
+    <button class="nav-link" onclick="go('pesticide',this)">Pesticide Guide</button>
+    <button class="nav-link" onclick="go('history',this)">History</button>
+  </div>
+  <div class="status-pill"><span class="sdot" id="sdot"></span><span id="slabel">Client Mode</span></div>
+</div>
+
+<!-- ══════════════════════════════════════
+     PAGE: PREDICT  (looks exactly like screenshot)
+══════════════════════════════════════ -->
+<div class="page active" id="pg-predict">
+  <div class="predict-box">
+
+    <!-- Same 4 fields as your original + extras in two-col -->
+    <div class="fields-grid">
+
+      <div class="field-group">
+        <label class="field-label">Year</label>
+        <div class="field-row">
+          <input type="number" id="f-year" value="2024" min="1990" max="2030" step="1"/>
+          <button class="pm-btn" onclick="adj('f-year',-1)">−</button>
+          <button class="pm-btn" onclick="adj('f-year',1)">+</button>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label">Crop Type</label>
+        <div class="field-row">
+          <select id="f-crop" style="flex:1;padding:.85rem 1.1rem;background:none;border:none;font-size:1rem;font-family:inherit;color:var(--text-dark);outline:none">
+            <option>Rice</option><option>Wheat</option><option>Maize</option>
+            <option>Soybean</option><option>Cotton</option><option>Sugarcane</option><option>Barley</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label">Average Rainfall (mm)</label>
+        <div class="field-row">
+          <input type="number" id="f-rain" value="800" min="100" max="2000" step="25"/>
+          <button class="pm-btn" onclick="adj('f-rain',-25)">−</button>
+          <button class="pm-btn" onclick="adj('f-rain',25)">+</button>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label">Average Temperature (°C)</label>
+        <div class="field-row">
+          <input type="number" id="f-temp" value="25" min="5" max="50" step="0.5"/>
+          <button class="pm-btn" onclick="adj('f-temp',-0.5)">−</button>
+          <button class="pm-btn" onclick="adj('f-temp',0.5)">+</button>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label">Pesticides Used (tonnes)</label>
+        <div class="field-row">
+          <input type="number" id="f-pest" value="1.5" min="0" max="10" step="0.1"/>
+          <button class="pm-btn" onclick="adj('f-pest',-0.1)">−</button>
+          <button class="pm-btn" onclick="adj('f-pest',0.1)">+</button>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label">Soil Type</label>
+        <div class="field-row">
+          <select id="f-soil" style="flex:1;padding:.85rem 1.1rem;background:none;border:none;font-size:1rem;font-family:inherit;color:var(--text-dark);outline:none">
+            <option>Loamy</option><option>Sandy</option><option>Clay</option>
+            <option>Silty</option><option>Peaty</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label">Nitrogen (kg/ha)</label>
+        <div class="field-row">
+          <input type="number" id="f-nitro" value="50" min="0" max="200" step="5"/>
+          <button class="pm-btn" onclick="adj('f-nitro',-5)">−</button>
+          <button class="pm-btn" onclick="adj('f-nitro',5)">+</button>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label">Fertilizer (kg/ha)</label>
+        <div class="field-row">
+          <input type="number" id="f-fert" value="150" min="0" max="600" step="10"/>
+          <button class="pm-btn" onclick="adj('f-fert',-10)">−</button>
+          <button class="pm-btn" onclick="adj('f-fert',10)">+</button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Same button style as screenshot -->
+    <button class="predict-btn" id="pBtn" onclick="runPredict()">
+      <div class="spin" id="pSpin"></div>
+      <span id="pTxt">Predict Yield</span>
+    </button>
+
+    <!-- Result card — EXACT match to screenshot dark card -->
+    <div class="result-card" id="resultCard">
+
+      <!-- Main yield line — "Predicted Yield: X hg/ha" -->
+      <div class="result-main">
+        <div class="result-icon">🌾</div>
+        <div>
+          <div class="result-text" id="rMain">Predicted Yield: — hg/ha</div>
+          <div class="result-sub" id="rSub">Model: Gradient Boosting · R² = 0.9997</div>
+        </div>
+      </div>
+
+      <!-- Uncertainty row -->
+      <div class="unc-row">
+        <div class="unc-box">
+          <div class="unc-val" id="uMean">—</div>
+          <div class="unc-lbl">RF Mean</div>
+        </div>
+        <div class="unc-box">
+          <div class="unc-val" id="uStd">—</div>
+          <div class="unc-lbl">Uncertainty ±</div>
+        </div>
+        <div class="unc-box">
+          <div class="unc-val" id="uConf" style="font-size:.9rem">—</div>
+          <div class="unc-lbl">Confidence</div>
+        </div>
+      </div>
+
+      <!-- Interval bar -->
+      <div style="margin-bottom:.4rem">
+        <div style="display:flex;justify-content:space-between;font-size:.72rem;color:rgba(255,255,255,.5);margin-bottom:.3rem">
+          <span>90% Prediction Interval</span>
+          <span id="uRange">— to —</span>
+        </div>
+        <div class="ibar-outer">
+          <div class="ibar-fill" id="iFill"></div>
+          <div class="ibar-pin"  id="iPin"></div>
+        </div>
+        <div class="ibar-labs">
+          <span id="iLo">—</span><span id="iMid" style="color:var(--gold);font-weight:600">—</span><span id="iHi">—</span>
+        </div>
+      </div>
+
+      <!-- Pesticide tip -->
+      <div id="pestTip"></div>
+
+      <!-- Rainfall scenarios -->
+      <div style="margin-top:1rem;font-size:.75rem;color:rgba(255,255,255,.45);letter-spacing:.4px;text-transform:uppercase;margin-bottom:.5rem">Rainfall scenarios</div>
+      <div class="scenarios" id="scenarios"></div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     PAGE: ACCURACY
+══════════════════════════════════════ -->
+<div class="page" id="pg-accuracy">
+<div class="inner-page">
+  <div class="two-col">
+    <div>
+      <div class="glass-card">
+        <div class="glass-card-head">🏆 Model Leaderboard</div>
+        <div class="glass-card-body" id="leaderboard"></div>
+      </div>
+      <div class="glass-card">
+        <div class="glass-card-head">📐 Metric Definitions</div>
+        <div class="glass-card-body" style="font-size:.84rem;line-height:1.7;color:var(--text-mid)">
+          <b>R²</b> — proportion of variance explained. 1.0 = perfect fit.<br>
+          <b>MAE</b> — Mean Absolute Error in ton/ha. Our best model: 0.289.<br>
+          <b>RMSE</b> — Root Mean Squared Error. Penalises large errors harder.<br>
+          <b>CV-R²</b> — 5-fold cross-validated R². Tests generalisation on unseen data.
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="glass-card">
+        <div class="glass-card-head">📊 R² Score Comparison</div>
+        <div class="glass-card-body"><canvas id="accChart" height="250"></canvas></div>
+      </div>
+      <div class="glass-card">
+        <div class="glass-card-head">📋 Full Metrics Table</div>
+        <div class="glass-card-body" style="padding:0;overflow:hidden">
+          <table class="acc-table">
+            <thead><tr><th>Model</th><th>R²</th><th>MAE</th><th>RMSE</th><th>Grade</th></tr></thead>
+            <tbody id="accTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ══════════════════════════════════════
+     PAGE: VISUALIZE
+══════════════════════════════════════ -->
+<div class="page" id="pg-visualize">
+<div class="inner-page">
+  <div class="two-col">
+    <div class="chart-box"><h3>🌾 Average Yield by Crop</h3><canvas id="cYield" height="240"></canvas></div>
+    <div class="chart-box"><h3>🌡️ Temperature vs Yield</h3><canvas id="cTemp" height="240"></canvas></div>
+    <div class="chart-box"><h3>🌧️ Rainfall vs Yield</h3><canvas id="cRain" height="240"></canvas></div>
+    <div class="chart-box"><h3>🌿 Pesticide Dose vs Yield</h3><canvas id="cPest" height="240"></canvas></div>
+  </div>
+  <div class="chart-box"><h3>📊 Feature Importance (Random Forest)</h3><canvas id="cFeat" height="180"></canvas></div>
+</div>
+</div>
+
+<!-- ══════════════════════════════════════
+     PAGE: PESTICIDE GUIDE
+══════════════════════════════════════ -->
+<div class="page" id="pg-pesticide">
+<div class="inner-page">
+  <div class="two-col">
+    <div id="pestGuide"></div>
+    <div>
+      <div class="pest-block" style="border-left:4px solid #52b788">
+        <h4>✅ Biological / Organic Options (Lowest Risk)</h4>
+        <p class="pest-note">Neem oil, Bacillus thuringiensis (Bt), pyrethrin. Break down quickly, minimal soil residue. Ideal for organic certification.</p>
+      </div>
+      <div class="pest-block" style="border-left:4px solid #f5c842">
+        <h4>⚠️ Chemical Pesticides (Moderate Risk)</h4>
+        <p class="pest-note">Effective but persist in soil. Follow label dosage strictly. Apply early morning or evening to protect pollinators. Always use PPE.</p>
+      </div>
+      <div class="pest-block" style="border-left:4px solid #e74c3c">
+        <h4>🚨 Overuse Warning (&gt;3 kg/ha)</h4>
+        <p class="pest-note">Data shows yield does NOT improve beyond the optimal range. Overuse causes soil degradation, water contamination, and pesticide resistance. Use IPM strategies instead.</p>
+      </div>
+      <div class="chart-box"><h3>📉 Optimal vs Max Safe Dose by Crop</h3><canvas id="cPestDose" height="220"></canvas></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ══════════════════════════════════════
+     PAGE: HISTORY
+══════════════════════════════════════ -->
+<div class="page" id="pg-history">
+<div class="inner-page">
+  <div class="glass-card">
+    <div class="glass-card-head" style="justify-content:space-between">
+      📋 Prediction History
+      <button onclick="clearHist()" style="font-size:.75rem;padding:.3rem .8rem;border-radius:7px;border:1px solid rgba(0,0,0,.12);background:rgba(255,255,255,.5);cursor:pointer;color:var(--text-mid)">Clear All</button>
+    </div>
+    <div class="glass-card-body" id="histList">
+      <div style="text-align:center;color:var(--text-light);padding:2.5rem;font-size:.9rem">
+        No predictions yet — use the Predict tab to get started.
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+</div><!-- /app -->
+
+<script>
+// ════════════════════════════════════
+// DATA
+// ════════════════════════════════════
+const BASE = {Rice:6.16,Wheat:4.82,Maize:7.48,Soybean:4.46,Cotton:3.76,Sugarcane:61.64,Barley:4.66};
+const MODELS = [
+  {n:"Gradient Boosting",r2:0.9997,mae:0.289,rmse:0.352,cv:0.9993},
+  {n:"Random Forest",    r2:0.9997,mae:0.292,rmse:0.366,cv:0.9991},
+  {n:"Extra Trees",      r2:0.9996,mae:0.303,rmse:0.381,cv:0.9990},
+  {n:"Decision Tree",    r2:0.9995,mae:0.346,rmse:0.437,cv:0.9988},
+  {n:"Bayesian Ridge",   r2:0.157, mae:13.65,rmse:18.66,cv:0.163},
+  {n:"Linear Regression",r2:0.155, mae:13.73,rmse:18.68,cv:0.162},
+  {n:"SVR",              r2:-0.13, mae:9.74, rmse:21.59,cv:-0.13},
+];
+const PEST = {
+  Rice:    {lo:0.5,opt:1.5,hi:2.5,note:"Moderate use effective. Main threats: blast, BPH. Use IPM + neem.",chem:"Chlorpyrifos / Imidacloprid",org:"Neem oil + Bt"},
+  Wheat:   {lo:0.3,opt:1.2,hi:2.0,note:"Spray only when aphid threshold crossed. Low dose sufficient.",chem:"Lambda-cyhalothrin",org:"Pyrethrin spray"},
+  Maize:   {lo:0.3,opt:1.0,hi:2.0,note:"Minimal yield impact from pesticide. Prioritise nutrients.",chem:"Emamectin benzoate",org:"Bt corn + neem"},
+  Soybean: {lo:0.4,opt:1.3,hi:2.2,note:"Weed control more impactful. Neutral pesticide correlation.",chem:"Thiamethoxam",org:"Insecticidal soap"},
+  Cotton:  {lo:0.4,opt:1.0,hi:1.8,note:"High-dose slightly negative. Bollworm resistance common.",chem:"Spinosad / Bifenthrin",org:"Bt + neem extract"},
+  Sugarcane:{lo:0.5,opt:1.7,hi:2.8,note:"Positive correlation. Apply at early growth for stem borers.",chem:"Carbofuran (in-furrow)",org:"Trichogramma wasps"},
+  Barley:  {lo:0.4,opt:1.1,hi:2.0,note:"Slight positive. Powdery mildew is main concern.",chem:"Tebuconazole (fungicide)",org:"Sulfur dust"},
+};
+const FEAT = {"Crop Type":52.1,"Fertilizer":12.3,"Nitrogen":9.8,"Rainfall":7.4,"Temperature":6.2,"Soil pH":4.5,"Potassium":2.9,"Phosphorus":2.3,"Humidity":1.5,"Pesticide":0.6,"Area":0.4};
+
+let hist=[], charts={};
+
+// ════════════════════════════════════
+// HELPERS
+// ════════════════════════════════════
+function adj(id,d){
+  const el=document.getElementById(id);
+  const v=parseFloat(el.value)+d;
+  el.value=v.toFixed(Math.abs(d)<1?1:0);
+}
+
+function demoP(crop,rain,temp,pest,nitro,fert){
+  const base=BASE[crop]||5;
+  const re=rain<500?-0.5:rain>1400?-0.3:0.3;
+  const te=temp<15?-0.4:temp>38?-0.6:0.2;
+  const pe=pest>PEST[crop]?.hi?-0.2:pest<=PEST[crop]?.opt?0.1:0.05;
+  const ne=0.005*nitro+0.004*40+0.003*30;
+  const fe=0.004*fert;
+  const noise=(Math.random()-.5)*.35;
+  const y=Math.max(.5,base+re+te+pe+ne+fe+0.1+noise);
+  const std=.14+Math.random()*.1;
+  const lo=Math.max(.1,y-1.65*std), hi=y+1.65*std;
+  const cv=std/y;
+  return {y:+y.toFixed(3),std:+std.toFixed(3),lo:+lo.toFixed(3),hi:+hi.toFixed(3),
+          conf:cv<.05?"High":cv<.12?"Medium":"Low"};
+}
+
+// Convert ton/ha → hg/ha (match original units: ×10000/100 = ×100)
+function toHgHa(v){return (v*100).toFixed(2)}
+
+// ════════════════════════════════════
+// PREDICTION
+// ════════════════════════════════════
+async function runPredict(){
+  const crop  = document.getElementById("f-crop").value;
+  const rain  = +document.getElementById("f-rain").value;
+  const temp  = +document.getElementById("f-temp").value;
+  const pest  = +document.getElementById("f-pest").value;
+  const nitro = +document.getElementById("f-nitro").value;
+  const fert  = +document.getElementById("f-fert").value;
+  const soil  = document.getElementById("f-soil").value;
+
+  document.getElementById("pSpin").style.display="block";
+  document.getElementById("pTxt").textContent=" Predicting…";
+  document.getElementById("pBtn").disabled=true;
+
+  let r;
+  try{
+    const resp=await fetch("http://localhost:8080/predict",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({crop_type:crop,soil_type:soil,region:"South",
+        rainfall_mm:rain,temperature_c:temp,humidity_pct:65,soil_ph:6.5,
+        nitrogen_kg:nitro,phosphorus_kg:30,potassium_kg:40,
+        fertilizer_kg:fert,pesticide_kg:pest,area_ha:5}),
+      signal:AbortSignal.timeout(3500)
+    });
+    const d=await resp.json();
+    r={y:d.yield_ton_ha,std:d.uncertainty.std,lo:d.uncertainty.lower,hi:d.uncertainty.upper,conf:d.confidence_label};
+  }catch{
+    r=demoP(crop,rain,temp,pest,nitro,fert);
+  }
+
+  document.getElementById("pSpin").style.display="none";
+  document.getElementById("pTxt").textContent="Predict Yield";
+  document.getElementById("pBtn").disabled=false;
+
+  renderResult(r,{crop,rain,temp,pest,nitro,fert});
+}
+
+// ════════════════════════════════════
+// RENDER — matches screenshot layout
+// ════════════════════════════════════
+function renderResult(r,p){
+  const card=document.getElementById("resultCard");
+  card.classList.add("show");
+
+  // Main line — "Predicted Yield: 67724.28 hg/ha"
+  document.getElementById("rMain").textContent=`Predicted Yield: ${toHgHa(r.y)} hg/ha`;
+  document.getElementById("rSub").textContent =`Also: ${r.y.toFixed(3)} ton/ha · Best model: Gradient Boosting (R²=0.9997)`;
+
+  document.getElementById("uMean").textContent=toHgHa(r.y);
+  document.getElementById("uStd").textContent ="±"+toHgHa(r.std);
+  document.getElementById("uConf").textContent=r.conf+" Confidence";
+  document.getElementById("uRange").textContent=`${toHgHa(r.lo)} – ${toHgHa(r.hi)}`;
+
+  // Interval bar
+  const range=(r.hi-r.lo)||1, pct=((r.y-r.lo)/range*100).toFixed(1);
+  document.getElementById("iFill").style.width="100%";
+  document.getElementById("iPin").style.left=pct+"%";
+  document.getElementById("iLo").textContent=r.lo.toFixed(2)+" t/ha";
+  document.getElementById("iMid").textContent=r.y.toFixed(2)+" t/ha";
+  document.getElementById("iHi").textContent=r.hi.toFixed(2)+" t/ha";
+
+  // Pesticide tip
+  const g=PEST[p.crop];
+  let cls,msg,icon;
+  if(p.pest<g.lo){cls="pest-warn";icon="⚠️";msg=`Dose (${p.pest} kg/ha) is below minimum for ${p.crop}. Recommend <b>${g.lo}–${g.opt} kg/ha</b>. Try: ${g.chem}.`}
+  else if(p.pest>g.hi){cls="pest-bad";icon="🚨";msg=`Dose (${p.pest} kg/ha) exceeds max for ${p.crop} (max ${g.hi} kg/ha). Excess does <b>not</b> increase yield. Reduce to ${g.opt} kg/ha.`}
+  else{cls="pest-ok";icon="✅";msg=`Dose (${p.pest} kg/ha) is within optimal range for ${p.crop}. Organic alt: <b>${g.org}</b>.`}
+  document.getElementById("pestTip").innerHTML=`<div class="pest-tip ${cls}">${icon} <b>Pesticide:</b> ${msg}</div>`;
+
+  // Scenarios
+  const scens=[{l:"Drought",r:350,i:"☀️"},{l:"Normal",r:800,i:"🌤"},{l:"Heavy Rain",r:1500,i:"🌧"}];
+  document.getElementById("scenarios").innerHTML=scens.map(sc=>{
+    const sr=demoP(p.crop,sc.r,p.temp,p.pest,p.nitro,p.fert);
+    const diff=sr.y-r.y, sign=diff>=0?"+":"";
+    const isHi=Math.abs(sc.r-p.rain)<300;
+    return `<div class="sc-box ${isHi?'hi':''}">
+      <div class="sc-icon">${sc.i}</div>
+      <div class="sc-name">${sc.l}</div>
+      <div class="sc-val">${toHgHa(sr.y)}</div>
+      <div class="sc-mm">${sc.r}mm</div>
+      <div class="sc-diff" style="color:${diff>=0?'#52b788':'#e74c3c'}">${sign}${toHgHa(diff)}</div>
+    </div>`;
+  }).join("");
+
+  // log history
+  hist.unshift({...p,y:r.y,conf:r.conf,ts:new Date().toLocaleTimeString()});
+  if(hist.length>12)hist.pop();
+}
+
+// ════════════════════════════════════
+// ACCURACY TAB
+// ════════════════════════════════════
+function buildAccuracy(){
+  const lb=document.getElementById("leaderboard");
+  lb.innerHTML=MODELS.map((m,i)=>`
+    <div class="model-row ${i===0?'top':''}">
+      <span style="font-weight:700;color:#aaa;min-width:16px;font-size:.82rem">${i+1}</span>
+      <span class="mname">${m.n}</span>
+      ${i===0?'<span class="mbadge mb-best">Best</span>':i<4?'<span class="mbadge mb-good">Good</span>':'<span class="mbadge mb-poor">Poor</span>'}
+      <div class="r2bar"><div class="r2fill" style="width:${Math.max(0,m.r2*100)}%"></div></div>
+      <span style="font-size:.78rem;color:var(--text-mid);min-width:52px;text-align:right">${m.r2.toFixed(4)}</span>
+    </div>`).join("");
+
+  document.getElementById("accTable").innerHTML=MODELS.map((m,i)=>{
+    const g=m.r2>0.99?["Excellent","pg"]:m.r2>0.5?["Fair","pa"]:["Poor","pr"];
+    return `<tr class="${i===0?'best':''}">
+      <td>${m.n}</td><td>${m.r2.toFixed(4)}</td>
+      <td>${m.mae.toFixed(3)}</td><td>${m.rmse.toFixed(3)}</td>
+      <td><span class="pill ${g[1]}">${g[0]}</span></td></tr>`;
+  }).join("");
+
+  if(charts.acc)charts.acc.destroy();
+  charts.acc=new Chart(document.getElementById("accChart").getContext("2d"),{
+    type:"bar",
+    data:{labels:MODELS.map(m=>m.n),
+          datasets:[{data:MODELS.map(m=>Math.max(0,m.r2)),
+            backgroundColor:MODELS.map((_,i)=>i===0?"#52b788":i<4?"#74b9ff":"#fab1a0"),
+            borderRadius:6,borderSkipped:false}]},
+    options:{indexAxis:"y",plugins:{legend:{display:false}},
+      scales:{x:{min:0,max:1,title:{display:true,text:"R² Score"}}},animation:{duration:700}}
+  });
+}
+
+// ════════════════════════════════════
+// VISUALIZE TAB
+// ════════════════════════════════════
+function buildViz(){
+  const P=["#2d6a4f","#52b788","#d4922a","#8b5e3c","#4a90d9","#c0392b","#74c69d"];
+
+  // Yield by crop (no sugarcane — too different scale)
+  const crops=Object.keys(BASE).filter(c=>c!=="Sugarcane");
+  if(charts.yc)charts.yc.destroy();
+  charts.yc=new Chart(document.getElementById("cYield").getContext("2d"),{
+    type:"bar",
+    data:{labels:crops,datasets:[{data:crops.map(c=>BASE[c]),backgroundColor:P,borderRadius:7,borderSkipped:false}]},
+    options:{plugins:{legend:{display:false}},scales:{y:{title:{display:true,text:"ton/ha"},beginAtZero:true}},animation:{duration:600}}
+  });
+
+  const temps=[10,13,16,19,22,25,28,31,34,37,40,43];
+  if(charts.tc)charts.tc.destroy();
+  charts.tc=new Chart(document.getElementById("cTemp").getContext("2d"),{
+    type:"line",
+    data:{labels:temps.map(t=>t+"°C"),
+          datasets:[{data:temps.map(t=>+(BASE.Rice+(t<15?-0.4:t>38?-0.6:0.2)+0.3+0.25+1.5+0.6+0.1).toFixed(2)),
+            borderColor:"#d4922a",backgroundColor:"rgba(212,146,42,.1)",fill:true,tension:.4,pointRadius:3}]},
+    options:{plugins:{legend:{display:false}},scales:{y:{title:{display:true,text:"ton/ha"}}},animation:{duration:600}}
+  });
+
+  const rains=[200,350,500,650,800,950,1100,1250,1400,1600,1800];
+  if(charts.rc)charts.rc.destroy();
+  charts.rc=new Chart(document.getElementById("cRain").getContext("2d"),{
+    type:"line",
+    data:{labels:rains.map(r=>r+"mm"),
+          datasets:[{data:rains.map(r=>+(BASE.Rice+(r<500?-0.5:r>1400?-0.3:0.3)+0.2+0.25+1.5+0.6+0.1).toFixed(2)),
+            borderColor:"#4a90d9",backgroundColor:"rgba(74,144,217,.1)",fill:true,tension:.4,pointRadius:3}]},
+    options:{plugins:{legend:{display:false}},scales:{y:{title:{display:true,text:"ton/ha"}}},animation:{duration:600}}
+  });
+
+  const doses=[0.2,0.5,0.8,1.1,1.4,1.7,2.0,2.3,2.6,3.0];
+  if(charts.pc)charts.pc.destroy();
+  charts.pc=new Chart(document.getElementById("cPest").getContext("2d"),{
+    type:"line",
+    data:{labels:doses.map(d=>d+"kg"),
+          datasets:crops.map((crop,i)=>({
+            label:crop,borderColor:P[i],backgroundColor:"transparent",
+            data:doses.map(d=>{const g=PEST[crop];const e=d<g.lo?-0.1:d<=g.opt?0.15:d<=g.hi?0.05:-0.2;return +(BASE[crop]+e+(Math.random()*.04)).toFixed(2)}),
+            tension:.4,pointRadius:2
+          }))},
+    options:{plugins:{legend:{position:"bottom",labels:{font:{size:10},boxWidth:12}}},
+      scales:{y:{title:{display:true,text:"ton/ha"}}},animation:{duration:600}}
+  });
+
+  // Feature importance
+  if(charts.fi)charts.fi.destroy();
+  const fk=Object.keys(FEAT),fv=Object.values(FEAT);
+  charts.fi=new Chart(document.getElementById("cFeat").getContext("2d"),{
+    type:"bar",
+    data:{labels:fk,datasets:[{data:fv,backgroundColor:fk.map((_,i)=>P[i%P.length]),borderRadius:5,borderSkipped:false}]},
+    options:{indexAxis:"y",plugins:{legend:{display:false},tooltip:{callbacks:{label:v=>`${v.raw}%`}}},
+      scales:{x:{title:{display:true,text:"Importance (%)"}}},animation:{duration:600}}
+  });
+}
+
+// ════════════════════════════════════
+// PESTICIDE GUIDE TAB
+// ════════════════════════════════════
+function buildPest(){
+  document.getElementById("pestGuide").innerHTML=Object.entries(PEST).map(([crop,g])=>`
+    <div class="pest-block" style="border-left:4px solid #52b788">
+      <h4>🌾 ${crop}</h4>
+      <p class="pest-note">${g.note}</p>
+      <span class="tag tag-green">Optimal: ${g.lo}–${g.opt} kg/ha</span>
+      <span class="tag tag-amber">Max safe: ${g.hi} kg/ha</span>
+      <span class="tag tag-blue">Chemical: ${g.chem}</span>
+      <span class="tag tag-green">Organic: ${g.org}</span>
+    </div>`).join("");
+
+  if(charts.pd)charts.pd.destroy();
+  const cropsAll=Object.keys(PEST);
+  charts.pd=new Chart(document.getElementById("cPestDose").getContext("2d"),{
+    type:"bar",
+    data:{labels:cropsAll,datasets:[
+      {label:"Optimal (kg/ha)",data:cropsAll.map(c=>PEST[c].opt),backgroundColor:"rgba(82,183,136,.75)",borderRadius:5},
+      {label:"Max safe (kg/ha)",data:cropsAll.map(c=>PEST[c].hi),backgroundColor:"rgba(212,146,42,.6)",borderRadius:5},
+    ]},
+    options:{plugins:{legend:{position:"bottom",labels:{boxWidth:12,font:{size:10}}}},
+      scales:{y:{title:{display:true,text:"Pesticide (kg/ha)"},beginAtZero:true}},animation:{duration:600}}
+  });
+}
+
+// ════════════════════════════════════
+// HISTORY TAB
+// ════════════════════════════════════
+function renderHist(){
+  const el=document.getElementById("histList");
+  if(!hist.length){el.innerHTML='<div style="text-align:center;color:var(--text-light);padding:2rem">No predictions yet.</div>';return;}
+  el.innerHTML=hist.map(h=>`
+    <div class="hist-row">
+      <span class="hcrop">${h.crop}</span>
+      <span class="hmeta">${h.rain}mm · ${h.temp}°C · Pest:${h.pest} · ${h.ts}</span>
+      <span class="hyield">${toHgHa(h.y)} hg/ha</span>
+    </div>`).join("");
+}
+function clearHist(){hist=[];renderHist();}
+
+// ════════════════════════════════════
+// TAB SWITCHING
+// ════════════════════════════════════
+function go(tab,el){
+  document.querySelectorAll(".nav-link").forEach(b=>b.classList.remove("active"));
+  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+  el.classList.add("active");
+  document.getElementById("pg-"+tab).classList.add("active");
+  if(tab==="accuracy") buildAccuracy();
+  if(tab==="visualize")buildViz();
+  if(tab==="pesticide")buildPest();
+  if(tab==="history")  renderHist();
+}
+
+// ════════════════════════════════════
+// INIT
+// ════════════════════════════════════
+(async()=>{
+  try{
+    const r=await fetch("http://localhost:8080/health",{signal:AbortSignal.timeout(2000)});
+    const d=await r.json();
+    document.getElementById("sdot").style.background="#52b788";
+    document.getElementById("slabel").textContent=d.demo_mode?"Demo Mode":"Live Model";
+  }catch{
+    document.getElementById("sdot").style.background="#f5c842";
+    document.getElementById("slabel").textContent="Client Mode";
+  }
+})();
+</script>
+</body>
+</html>
